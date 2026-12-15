@@ -65,6 +65,45 @@ jobs:
           TEST_DB_DRIVER: ${{ matrix.db-driver }}
           TEST_STORAGE_DRIVER: ${{ matrix.storage-driver }}
 
+  oss-artifact:
+    name: OSS cache server (Linux x86-64)
+    if: github.repository == 'starlight36/github-actions-cache-server' && github.ref == 'refs/heads/feature/oss-opendal' && github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: oss-linux-amd64
+      - name: Test OSS integration points
+        run: cargo test --locked oss
+      - name: Build and verify release binary
+        env:
+          BUILD_HASH: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cargo build --release --locked
+          mkdir dist
+          cp target/release/github-actions-cache-server dist/
+          cd dist
+          ./github-actions-cache-server --version
+          ./github-actions-cache-server --help | grep -F -- '--storage-oss-bucket'
+          printf '%s\n' "$GITHUB_SHA" > COMMIT
+          sha256sum github-actions-cache-server COMMIT > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cache-server-linux-amd64-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
   deploy:
     if: github.event.ref == 'refs/heads/dev'
     name: 🚀 Build and push
@@ -80,7 +119,7 @@ jobs:
 
       - name: Get build hash
         id: build_hash
-        run: echo "COMMIT_SHA=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+        run: echo "COMMIT_SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Extract metadata (tags, labels) for Docker
         id: meta
