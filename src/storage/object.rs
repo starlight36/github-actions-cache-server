@@ -1,4 +1,6 @@
-//! Storage on S3, Google Cloud Storage or Azure Blob Storage via `object_store`.
+//! Object storage via `object_store`.
+
+mod oss;
 
 use std::collections::HashMap;
 use std::io;
@@ -188,6 +190,7 @@ impl ObjectAdapter {
         let mut put_headers: &'static [(&'static str, &'static str)] = &[];
         let mut read_timeout = READ_TIMEOUT;
         let (store, signer): (Arc<dyn ObjectStore>, Arc<dyn Signer>) = match config {
+            StorageConfig::Oss { bucket, endpoint } => oss::build(bucket, endpoint)?,
             StorageConfig::S3 {
                 bucket,
                 socket_timeout,

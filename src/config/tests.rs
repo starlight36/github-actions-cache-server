@@ -206,3 +206,28 @@ fn parses_the_token_audience() {
         "an audience list without audiences is refused"
     );
 }
+
+#[test]
+fn oss_requires_a_bucket_and_a_region_and_defaults_to_internal() {
+    let mut vars = vec![("STORAGE_DRIVER", "oss")];
+    config(&vars).unwrap_err();
+    vars.push(("STORAGE_OSS_BUCKET", "ci-cache"));
+    config(&vars).unwrap_err();
+    vars.push(("STORAGE_OSS_REGION", "cn-beijing"));
+    assert!(matches!(
+        config(&vars).unwrap().storage,
+        StorageConfig::Oss { endpoint, .. }
+            if endpoint == "https://oss-cn-beijing-internal.aliyuncs.com"
+    ));
+    vars.push(("STORAGE_OSS_INTERNAL", "false"));
+    assert!(matches!(
+        config(&vars).unwrap().storage,
+        StorageConfig::Oss { endpoint, .. }
+            if endpoint == "https://oss-cn-beijing.aliyuncs.com"
+    ));
+    vars[2].1 = "cn-beijing.example.org/";
+    config(&vars).unwrap_err();
+    vars[2].1 = "cn-beijing";
+    vars[1].1 = "other@bucket";
+    config(&vars).unwrap_err();
+}

@@ -81,6 +81,10 @@ impl Percent {
 
 #[derive(Debug, Clone)]
 pub(crate) enum StorageConfig {
+    Oss {
+        bucket: String,
+        endpoint: String,
+    },
     S3 {
         bucket: String,
         socket_timeout: Duration,
@@ -136,6 +140,7 @@ pub(crate) struct ServerConnection {
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum StorageDriver {
+    Oss,
     S3,
     Filesystem,
     Gcs,
@@ -300,6 +305,12 @@ struct Vars {
     #[arg(long, env, default_value = ".data/storage/filesystem")]
     storage_filesystem_path: PathBuf,
     #[arg(long, env)]
+    storage_oss_bucket: Option<String>,
+    #[arg(long, env)]
+    storage_oss_region: Option<String>,
+    #[arg(long, env, action = ArgAction::Set, default_value_t = true)]
+    storage_oss_internal: bool,
+    #[arg(long, env)]
     storage_s3_bucket: Option<String>,
     /// [default: 10000]
     #[arg(long, env)]
@@ -402,6 +413,38 @@ impl Vars {
             StorageDriver::Filesystem => StorageConfig::Filesystem {
                 path: std::mem::take(&mut self.storage_filesystem_path),
             },
+            StorageDriver::Oss => {
+                let bucket = required(self.storage_oss_bucket.take(), "STORAGE_OSS_BUCKET")?;
+                let region = required(self.storage_oss_region.take(), "STORAGE_OSS_REGION")?;
+                for (name, value) in [
+                    ("STORAGE_OSS_BUCKET", &bucket),
+                    ("STORAGE_OSS_REGION", &region),
+                ] {
+                    if !(3..=63).contains(&value.len())
+                        || value.starts_with('-')
+                        || value.ends_with('-')
+                        || !value
+                            .bytes()
+                            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                    {
+                        return Err(ConfigError::Invalid(format!("invalid {name}")));
+                    }
+                }
+                if region.ends_with("-internal") || region.starts_with("oss-") {
+                    return Err(ConfigError::Invalid(
+                        "STORAGE_OSS_REGION must be a region ID".into(),
+                    ));
+                }
+                let suffix = if self.storage_oss_internal {
+                    "-internal"
+                } else {
+                    ""
+                };
+                StorageConfig::Oss {
+                    bucket,
+                    endpoint: format!("https://oss-{region}{suffix}.aliyuncs.com"),
+                }
+            }
             StorageDriver::S3 => StorageConfig::S3 {
                 bucket: required(self.storage_s3_bucket.take(), "STORAGE_S3_BUCKET")?,
                 socket_timeout: Duration::from_millis(

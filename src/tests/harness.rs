@@ -102,6 +102,18 @@ fn storage_vars(dir: &Path) -> Vec<(String, String)> {
                 dir.join("storage").to_string_lossy().into_owned(),
             ),
         ]),
+        "oss" => owned(&[
+            ("STORAGE_DRIVER", "oss".to_owned()),
+            (
+                "STORAGE_OSS_BUCKET",
+                std::env::var("TEST_OSS_BUCKET").expect("dedicated TEST_OSS_BUCKET"),
+            ),
+            (
+                "STORAGE_OSS_REGION",
+                std::env::var("TEST_OSS_REGION").expect("TEST_OSS_REGION"),
+            ),
+            ("STORAGE_OSS_INTERNAL", env_or("TEST_OSS_INTERNAL", "true")),
+        ]),
         "s3" => owned(&[
             ("STORAGE_DRIVER", "s3".to_owned()),
             ("STORAGE_S3_BUCKET", "test".to_owned()),

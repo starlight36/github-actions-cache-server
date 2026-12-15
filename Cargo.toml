@@ -9,6 +9,11 @@ description = "Self-hosted drop-in replacement for the GitHub Actions cache serv
 publish = false
 
 [dependencies]
+async-trait = "0.1"
+object_store_opendal = "0.61.0"
+opendal = { version = "0.60.0", default-features = false, features = ["services-oss"] }
+opendal-executor-tokio = "0.60"
+opendal-http-transport-reqwest = "0.60"
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "json", "query", "tokio", "matched-path"] }
 base16ct = { version = "1", features = ["alloc"] }
 base64 = "0.23"
